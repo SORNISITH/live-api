@@ -1,9 +1,9 @@
 cloud.google.com/go/compute/metadata v0.10.0 h1:pyKMUQSwchgkIBBJGdILqQbs/BNJXqwSA7Ej6LAvvtY=
 cloud.google.com/go/compute/metadata v0.10.0/go.mod h1:rGFHRrIif570kSibjFTMbt6/4/tzgJWFGI/HVol4GIk=
-github.com/SORNISITH/auth-api v0.2.0 h1:vVeN/pt4lg0q9hfslS/K1KRgPtK/jlohTLC2/MIl7js=
-github.com/SORNISITH/auth-api v0.2.0/go.mod h1:880CrzuzqLBSVy6yeBDKhuxDhXNK057m2P6nrdPxuao=
-github.com/SORNISITH/auth-ui v0.2.0 h1:Lm3HwnKMGm2bzZ55y3dDCa+L/2vMinPDOu5F7p4rx74=
-github.com/SORNISITH/auth-ui v0.2.0/go.mod h1:2SBOiH9jcDHjsbBcMf31GcqjKRUa9pv1cDMQveV0r9U=
+github.com/SORNISITH/auth-api v0.3.1 h1:6EZqi5hu0swTkqtMah/P38h/DPiWGHG3SbO5N6e4BW0=
+github.com/SORNISITH/auth-api v0.3.1/go.mod h1:ilARDdgIfHb0AMWfIJon5YlX2pPul8QUnr8gYWFpC48=
+github.com/SORNISITH/auth-ui v0.3.1 h1:SvYgcNhPXaPYmsxWNYQC4VhPhcEcfv8V78wDI7sIKrQ=
+github.com/SORNISITH/auth-ui v0.3.1/go.mod h1:2SBOiH9jcDHjsbBcMf31GcqjKRUa9pv1cDMQveV0r9U=
 github.com/a-h/templ v0.3.1100 h1:lQhjVs1IL+M6QWUvojaFBd21+kzwATppSyWkWB9oHoM=
 github.com/a-h/templ v0.3.1100/go.mod h1:j1WAOR7749mlo1AxFLQ7qbDFW5VwyoqszRTlKqEHN9M=
 github.com/bytedance/gopkg v0.1.3 h1:TPBSwH8RsouGCBcMBktLt1AymVo2TVsBVCY4b6TnZ/M=
