@@ -50,6 +50,8 @@ liveapi.Config{Allow: func(user authapi.User, topic string) bool {
 const live = new EventSource("/api/live?topic=user:me")
 live.addEventListener("ready", load) // load the newest state, also after a lost connection
 live.addEventListener("order", e => show(JSON.parse(e.data)))
+addEventListener("pagehide", () => live.close())                         // a browser has 6 connections, left pages keep theirs
+addEventListener("pageshow", e => { if (e.persisted) location.reload() }) // "Back"
 ```
 
 ## Limits
