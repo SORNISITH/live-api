@@ -17,6 +17,10 @@ defer live.Close() // before http.Server.Shutdown
 | --- | --- | --- |
 | `Router` | `gin.IRouter` | none = no route |
 | `Auth` | `authapi.Authenticator` | required with `Router` |
+| `DB` | `*sql.DB` | none = one server; with it events go to the pages of all servers |
+| `Dialect` | `string` | `"sqlite"`, `"postgres"`, `"mysql"` |
+| `Table` | `string` | `"nz_live"` |
+| `Logger` | `*slog.Logger` | `slog.Default()` |
 | `Prefix` | `string` | `"/api/live"` |
 | `Allow` | `func(user authapi.User, topic string) bool` | only `public:*` and the own `user:ID` |
 | `MaxOpen` | `int` | `10000` open pages |
@@ -56,6 +60,6 @@ addEventListener("pageshow", e => { if (e.persisted) location.reload() }) // "Ba
 
 ## Limits
 
-- One server process: for more use Redis or PostgreSQL `LISTEN`.
+- More than one server: set `DB`. Events of other servers come a moment later. `Online` counts only this server.
 - Events are not saved: load the state again on `ready`.
 - Without HTTPS (HTTP/2) a browser opens only 6 connections to one address.

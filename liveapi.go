@@ -5,13 +5,16 @@
 //	live.Publish("user:"+user.ID, "order", order)
 //
 // Routes: GET /api/live?topic=user:me&topic=public:news
+// Many servers: Config{DB: db.DB, Dialect: string(db.Dialect)}
 // Custom: Config{Allow: func(user authapi.User, topic string) bool { return topic == "team" && user.ID != "" }}
 package liveapi
 
 import (
+	"database/sql"
 	"encoding/json"
 	"errors"
 	"fmt"
+	"log/slog"
 	"net/http"
 	"slices"
 	"strings"
@@ -30,6 +33,10 @@ type Config struct {
 	Allow     func(user authapi.User, topic string) bool // more topics; "public:*" and the own "user:ID" are always open
 	MaxOpen   int                                        // 10000 (default), open pages at once
 	MaxPerKey int                                        // 20 (default), open pages of one user, or of one IP address without login
+	DB        *sql.DB                                    // many servers: events go to the pages of all of them; nil (default) -> one server
+	Dialect   string                                     // "sqlite" (default) | "postgres" | "mysql"
+	Table     string                                     // "nz_live" (default), with DB
+	Logger    *slog.Logger                               // slog.Default() (default)
 	Ping      time.Duration                              // 15 * time.Second (default), keeps the connection open
 	MaxAge    time.Duration                              // 30 * time.Minute (default), then the page connects again and the login is checked again
 }
@@ -42,6 +49,7 @@ type Module struct {
 	open   map[string]int // pages of one key
 	total  int
 	closed bool
+	bus    *bus // nil with one server
 }
 
 // page [Private]: one open page.
@@ -68,11 +76,25 @@ func New(config Config) *Module {
 	if config.MaxAge <= 0 {
 		config.MaxAge = 30 * time.Minute
 	}
+	if config.Dialect == "" {
+		config.Dialect = "sqlite"
+	}
+	if config.Table == "" {
+		config.Table = "nz_live"
+	}
+	if config.Logger == nil {
+		config.Logger = slog.Default()
+	}
 	return &Module{config: config, topics: map[string]map[*page]bool{}, open: map[string]int{}}
 }
 
 // Init [Public]: checks the config and mounts the route.
 func (m *Module) Init() error {
+	if m.config.DB != nil {
+		if err := m.openBus(); err != nil {
+			return err
+		}
+	}
 	if m.config.Router == nil {
 		return nil
 	}
@@ -84,7 +106,6 @@ func (m *Module) Init() error {
 }
 
 // Publish [Public]: sends an event to every open page of the topic; it never waits.
-// shortcut: one process only, use Redis or PostgreSQL LISTEN for more servers.
 func (m *Module) Publish(topic, event string, value any) error {
 	if event == "" || strings.ContainsAny(event, "\r\n") {
 		return fmt.Errorf("live-api: wrong event name %q", event)
@@ -93,7 +114,16 @@ func (m *Module) Publish(topic, event string, value any) error {
 	if err != nil {
 		return fmt.Errorf("live-api: %s: %w", event, err)
 	}
-	message := []byte("event: " + event + "\ndata: " + string(data) + "\n\n")
+	message := "event: " + event + "\ndata: " + string(data) + "\n\n"
+	m.deliver(topic, []byte(message))
+	if m.bus != nil {
+		return m.bus.add(topic, message)
+	}
+	return nil
+}
+
+// deliver [Private]: gives a message to the open pages of this server.
+func (m *Module) deliver(topic string, message []byte) {
 	m.mu.Lock()
 	defer m.mu.Unlock()
 	for p := range m.topics[topic] {
@@ -104,10 +134,9 @@ func (m *Module) Publish(topic, event string, value any) error {
 			p.close()
 		}
 	}
-	return nil
 }
 
-// Online [Public]: returns the number of open pages of a topic.
+// Online [Public]: returns the number of open pages of a topic on this server.
 func (m *Module) Online(topic string) int {
 	m.mu.Lock()
 	defer m.mu.Unlock()
@@ -116,6 +145,9 @@ func (m *Module) Online(topic string) int {
 
 // Close [Public]: ends all connections, call it before http.Server.Shutdown.
 func (m *Module) Close() {
+	if m.bus != nil {
+		m.bus.end()
+	}
 	m.mu.Lock()
 	defer m.mu.Unlock()
 	m.closed = true

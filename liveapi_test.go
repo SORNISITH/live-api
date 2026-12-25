@@ -4,11 +4,13 @@ import (
 	"bufio"
 	"net/http"
 	"net/http/httptest"
+	"path/filepath"
 	"strings"
 	"testing"
 	"time"
 
 	authapi "github.com/SORNISITH/auth-api"
+	dbconnector "github.com/SORNISITH/db-connector"
 	"github.com/gin-gonic/gin"
 )
 
@@ -121,4 +123,34 @@ func TestLimits(t *testing.T) {
 		t.Error("a slow page is not closed")
 	}
 	_ = m
+}
+
+func TestManyServers(t *testing.T) {
+	db, err := dbconnector.Open(t.Context(), dbconnector.Config{Dialect: dbconnector.SQLite, DSN: filepath.Join(t.TempDir(), "a.db")})
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer db.Close()
+	one, _ := testServer(t, Config{DB: db.DB})
+	two, open := testServer(t, Config{DB: db.DB})
+	page := open("ann", "topic=user:me", 200)
+	next(t, page, "event: ready")
+	for _, text := range []string{"first", "second"} {
+		if err := one.Publish("user:ann", "note", text); err != nil {
+			t.Fatal(err)
+		}
+	}
+	next(t, page, `data: "first"`)
+	next(t, page, `data: "second"`)
+	time.Sleep(2 * busEvery)
+	if err := two.Publish("user:ann", "note", "third"); err != nil {
+		t.Fatal(err)
+	}
+	for page.Scan() {
+		if text := page.Text(); strings.Contains(text, "first") || strings.Contains(text, "second") {
+			t.Fatal("an event came twice: ", text)
+		} else if strings.Contains(text, "third") {
+			return
+		}
+	}
 }
