@@ -1,0 +1,65 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>live-api example</title>
+<style>
+body{margin:0;padding:1rem;font:16px/1.5 var(--nz-font,system-ui,sans-serif);background:var(--nz-bg,#f2f2f2);color:var(--nz-text,#222)}
+main{max-width:52rem;margin:auto;display:grid;gap:1rem}
+.bar{display:flex;justify-content:flex-end}
+.card{background:var(--nz-panel,#fff);border:var(--nz-border,1px solid #ccc);border-radius:var(--nz-round,0);padding:1rem;box-shadow:var(--nz-shadow,none)}
+button,input,select{font:inherit;padding:.4rem .6rem;border:1px solid var(--nz-line,#ccc);background:var(--nz-panel,#fff);color:var(--nz-text,#222);border-radius:var(--nz-round,0)}
+button{background:var(--nz-primary,#1f5fa8);color:var(--nz-on-primary,#fff);border-color:var(--nz-primary,#1f5fa8);cursor:pointer}
+pre{white-space:pre-wrap;overflow-wrap:anywhere}
+.muted{color:var(--nz-muted,#636363)}
+.good{color:var(--nz-good,#1a7f37)}
+</style>
+</head>
+<body>
+<main>
+<div class="bar">
+  <label>Theme <select onchange="location='/?theme='+this.value"><option value="">Default</option>{{range .Themes}}<option value="{{.Name}}" {{if eq .Name $.Theme.Name}}selected{{end}}>{{.Name}}</option>{{end}}</select></label>
+</div>
+<h1>live-api</h1>
+<p class="muted">Events go from Go to open pages at once over Server-Sent Events. Connection: <b id="status">connecting...</b>. Open this page in another tab to see the same event in both.</p>
+<form class="card" onsubmit="event.preventDefault();publish()">
+  <h2>Publish an event</h2>
+  <p>
+    <select name="topic"><option value="user:demo">user:demo</option><option value="public:news">public:news</option></select>
+    <select name="event"><option value="order">order</option><option value="note">note</option></select>
+    <input name="text" required value="Your order is ready" style="width:16rem">
+    <button>Publish</button>
+  </p>
+  <p id="msg" class="muted"></p>
+</form>
+<div class="card">
+  <h2>Received events</h2>
+  <pre id="log" class="muted">Waiting for events...</pre>
+</div>
+</main>
+<script>
+const statusEl = document.getElementById('status'), logEl = document.getElementById('log'), msg = document.getElementById('msg')
+const events = []
+function show(label, value) {
+  events.unshift({at: new Date().toLocaleTimeString(), label, value})
+  logEl.textContent = JSON.stringify(events, null, 2)
+  logEl.className = ''
+}
+const live = new EventSource('/api/live?topic=user:me&topic=public:news')
+live.addEventListener('ready', () => { statusEl.textContent = 'connected'; statusEl.className = 'good'; show('ready', {}) })
+live.addEventListener('order', e => show('order', JSON.parse(e.data)))
+live.addEventListener('note', e => show('note', JSON.parse(e.data)))
+live.onerror = () => { statusEl.textContent = 'reconnecting...'; statusEl.className = 'muted' }
+addEventListener('pagehide', () => live.close())
+addEventListener('pageshow', e => { if (e.persisted) location.reload() })
+async function publish() {
+  const body = Object.fromEntries(new FormData(document.querySelector('form')))
+  const res = await fetch('/demo/publish', {method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify(body)})
+  const out = await res.json()
+  msg.textContent = res.ok ? 'Published to ' + out.online + ' open page(s).' : (out.error || 'Error')
+  msg.className = res.ok ? 'muted' : 'error'
+}
+</script>
+</body>
+</html>
