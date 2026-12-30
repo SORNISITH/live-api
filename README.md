@@ -1,5 +1,7 @@
 # live-api: Live events for open pages
 
+**[Example](https://sornisith.github.io/example/live-api)**
+
 Send events from Go to open pages at once: a new order, a message, a position on a map. It uses Server-Sent Events, so the browser connects again by itself and no library is needed.
 
 ## Configuration
